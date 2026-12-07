@@ -27,7 +27,7 @@ Before beginning, make sure you have the following installed:
 The Synapse App development experience is currently supported for and tested on MacOS and Ubuntu Linux. Contact us if you have a different operating system you would like to use.
 
 ## Science Libraries
-We provide a C++ SDK (v0.6.0) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
+We provide a C++ SDK (v0.8.0) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
 
 - **Signal Processing** — Bandpass filters, spike detection, and DSP utilities
 - **Inference** — Run neural network models on-device using QNN (DSP/GPU) or ONNX Runtime (CPU)
@@ -123,7 +123,7 @@ for message in tap.stream():
 
 ## Inference
 
-The SDK (v0.6.0) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
+The SDK (v0.8.0) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
 
 ### Supported Backends
 
@@ -155,6 +155,33 @@ synapsectl deploy-model model.onnx \
 ```
 
 Models are deployed to `/opt/scifi/data/models/` on the device. Float models are copied as-is (`.onnx`). Quantized models are converted to `.dlc` format during deployment.
+
+The DSP has no floating-point math, so a model must be quantized to run there. By default
+`--quantize` stores activations (the values passed between layers) in 8 bits, and each weight matrix
+gets one scale. If 8 bits costs your model too much accuracy, two options help:
+
+```bash
+synapsectl deploy-model model.onnx \
+    --name decoder \
+    --quantize --input-list input_list.txt \
+    --act-bitwidth 16 --per-channel \
+    --snpe-root /opt/qcom/aistack/qairt/2.34.0.250424 \
+    -u <device-ip>
+```
+
+| Option | What it does | Cost |
+|--------|--------------|------|
+| `--act-bitwidth 16` | 16-bit activations instead of 8 | Slower on the DSP; 16-bit inputs to convert |
+| `--per-channel` | One scale per output channel (row) of each weight matrix, not one per matrix | Little; usually worth it |
+
+Both need a `synapsectl` that has them (sciencecorp/synapse-python#205). Check accuracy against
+the float model on real data: some layers still run in 8 bits on this DSP even with
+`--act-bitwidth 16`.
+
+The device compiles a `.dlc` for the DSP the first time an app loads it, which can take minutes
+for a large model. Since synapse-app-sdk 0.8.0 the result is cached next to the model in
+`/opt/scifi/data/models/.qnn_cache/`, so later starts take seconds. A changed `.dlc`, a different
+performance profile or a QNN update recompiles once.
 
 ### Using Inference in Your App
 
@@ -191,9 +218,17 @@ synapse::ModelConfig config;
 config.model_path = "/opt/scifi/data/models/decoder.dlc";
 config.runtime = synapse::InferenceRuntime::kAuto;
 config.performance = synapse::PerformanceProfile::kBalanced;
+config.cpu_threads = 4;  // ONNX Runtime threads (.onnx models only), default 1
 
 auto model = synapse::create_model(config);
 ```
+
+`cpu_threads` (synapse-app-sdk >= 0.8.0) splits each operator of an `.onnx` model across that
+many CPU cores. It speeds up large operators (a big encoder ran ~2.7x faster on 4 threads) but can
+slow down small ones, so measure your model. The default, 1, keeps each model on one core. Each
+model has its own threads, so an app that loads several models (one per stream, say) uses
+`cpu_threads` cores for each of them. Idle threads sleep rather than spin. `.dlc` models (DSP/GPU)
+ignore it.
 
 #### Running Inference
 
@@ -224,6 +259,34 @@ if (result.success) {
 ```
 
 Input data is always provided as `float`. For quantized models, the SDK automatically handles quantization/dequantization.
+
+#### Re-running a Model When Only Part of an Input Changed
+
+Some models run in a loop where each call sends almost the same inputs as the last one, e.g. an
+autoregressive decoder that re-sends its whole attention cache and the encoder output for every
+token. For a quantized model the SDK converts every input from float on every call. It skips the
+parts that did not change, but it still has to read all of them to find out. If you know what
+changed, `infer_changed()` (synapse-app-sdk >= 0.8.0) converts only that:
+
+```cpp
+using Range = synapse::BaseModel::InputRange;  // {input index, first element, element count}
+
+auto result = model->infer(inputs);  // first call: everything is new
+for (size_t step = 1; step < n_steps; ++step) {
+  // ... update inputs[0] (all of it) and one slot of the cache in inputs[1] ...
+  const std::vector<Range> changed = {
+      {0, 0, inputs[0].size()},          // input 0: everything
+      {1, step * slot_size, slot_size},  // input 1: just this slot
+  };
+  result = model->infer_changed(inputs, changed);
+}
+```
+
+- Every element outside the listed ranges must be exactly what you sent in the previous call to
+  this model. A missed change is not detected; the model silently sees the old value. When in
+  doubt, e.g. at the start of a new sequence, call `infer()`.
+- Models that do not convert their inputs (`.onnx` on the CPU) treat it as a plain `infer()`.
+- For a Whisper-tiny-sized text decoder on the DSP, this cut the SDK's work per token from 0.85 to 0.15 ms.
 
 #### Querying Available Runtimes
 
@@ -269,9 +332,13 @@ To enable inference:
    ```json
    {
      "enable_inference": true,
-     "model_name": "decoder"
+     "model_name": "decoder",
+     "cpu_threads": 1
    }
    ```
+
+   `cpu_threads` sets ONNX Runtime threads for an `.onnx` model (see `ModelConfig` above). The app
+   loads `<model_name>.dlc` if it exists, else `<model_name>.onnx`.
 
 3. Start the app with the updated config. The app will:
    - Log available inference runtimes on the device

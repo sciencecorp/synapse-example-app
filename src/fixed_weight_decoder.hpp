@@ -124,7 +124,7 @@ class FixedWeightDecoder : public synapse::App {
   // Inference: optional model for neural decoding, one instance per stream
   bool enable_inference_ = false;
   std::string model_name_ = "decoder";
-
+  int cpu_threads_ = 1;  // ONNX Runtime threads per model (each stream loads its own)
 
   // Log the available runtimes once at startup
   void log_inference_runtimes();
