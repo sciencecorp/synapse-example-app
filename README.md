@@ -316,6 +316,19 @@ Performance profiles control DSP clock speed, voltage, and power management. The
 | `kBalanced` | SVS to Turbo (DCVS enabled) | Sustained workloads |
 | `kPowerSaver` | SVS2 to SVS (DCVS enabled) | Battery-sensitive applications |
 
+### Running Inference on the Fast Cores
+
+The SciFi's CPU mixes fast and power-efficient cores. A thread that runs a model in a tight loop
+gets faster when kept on the fast ones. Call this from that thread (synapse-app-sdk >= 0.8.0):
+
+```cpp
+#include <synapse-app-sdk/utils/performance/cpu_affinity.hpp>
+
+synapse::pin_thread_to_fast_cores();  // this thread only
+```
+
+Leave threads that mostly wait for data unpinned.
+
 ### Thread Safety
 
 `infer()` is thread-safe — concurrent calls on the same model instance are serialized internally. Model loading (`create_model`) is not thread-safe and should be done during `setup()`.
