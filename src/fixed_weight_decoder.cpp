@@ -335,7 +335,7 @@ void FixedWeightDecoder::log_inference_runtimes() {
 }
 
 void FixedWeightDecoder::setup_inference(InputSource& source) {
-  // Load the model by name from /opt/scifi/data/models/
+  // Load the model by name from the device's models/ folder (synapse::kDefaultModelPath)
   // Deploy a model with: synapsectl deploy-model model.onnx --name <model_name> -u <device>
   // Every stream gets its own instance, BaseModel is not shared across threads.
   // ModelConfig takes a path, so look for the .dlc (DSP/GPU) first, then the .onnx (CPU), as

@@ -154,7 +154,7 @@ synapsectl deploy-model model.onnx \
     -u <device-ip>
 ```
 
-Models are deployed to `/opt/scifi/data/models/` on the device. Float models are copied as-is (`.onnx`). Quantized models are converted to `.dlc` format during deployment.
+Models are deployed to the device's `models/` folder, where `create_model()` looks for them by name. Float models are copied as-is (`.onnx`). Quantized models are converted to `.dlc` format during deployment.
 
 The DSP has no floating-point math, so a model must be quantized to run there. By default
 `--quantize` stores activations (the values passed between layers) in 8 bits, and each weight matrix
@@ -180,7 +180,7 @@ the float model on real data: some layers still run in 8 bits on this DSP even w
 
 The device compiles a `.dlc` for the DSP the first time an app loads it, which can take minutes
 for a large model. Since synapse-app-sdk 0.8.0 the result is cached next to the model in
-`/opt/scifi/data/models/.qnn_cache/`, so later starts take seconds. A changed `.dlc`, a different
+`models/.qnn_cache/`, so later starts take seconds. A changed `.dlc`, a different
 performance profile or a QNN update recompiles once.
 
 ### Using Inference in Your App
@@ -194,7 +194,7 @@ Include the inference header:
 #### Loading a Model
 
 ```cpp
-// Load by name — tries .dlc first, then .onnx from /opt/scifi/data/models/
+// Load by name from models/ — tries .dlc first, then .onnx
 auto model = synapse::create_model("decoder");
 
 if (model && model->is_ready()) {
@@ -215,7 +215,7 @@ Or use `ModelConfig` for full control:
 
 ```cpp
 synapse::ModelConfig config;
-config.model_path = "/opt/scifi/data/models/decoder.dlc";
+config.model_path = std::string(synapse::kDefaultModelPath) + "decoder.dlc";  // models/decoder.dlc
 config.runtime = synapse::InferenceRuntime::kAuto;
 config.performance = synapse::PerformanceProfile::kBalanced;
 config.cpu_threads = 4;  // ONNX Runtime threads (.onnx models only), default 1
