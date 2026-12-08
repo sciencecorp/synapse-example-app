@@ -215,13 +215,16 @@ Or use `ModelConfig` for full control:
 
 ```cpp
 synapse::ModelConfig config;
-config.model_path = std::string(synapse::kDefaultModelPath) + "decoder.dlc";  // models/decoder.dlc
+config.model_name = "decoder";  // as deployed: .dlc first, then .onnx
 config.runtime = synapse::InferenceRuntime::kAuto;
 config.performance = synapse::PerformanceProfile::kBalanced;
 config.cpu_threads = 4;  // ONNX Runtime threads (.onnx models only), default 1
 
 auto model = synapse::create_model(config);
 ```
+
+`model_name` (synapse-app-sdk >= 0.8.0) is the name you deployed with, the same as
+`create_model("decoder")`; add an extension (`"decoder.onnx"`) to pick one file.
 
 `cpu_threads` (synapse-app-sdk >= 0.8.0) splits each operator of an `.onnx` model across that
 many CPU cores. It speeds up large operators (a big encoder ran ~2.7x faster on 4 threads) but can
@@ -338,7 +341,7 @@ To enable inference:
    ```
 
    `cpu_threads` sets ONNX Runtime threads for an `.onnx` model (see `ModelConfig` above). The app
-   loads `<model_name>.dlc` if it exists, else `<model_name>.onnx`.
+   loads the model named `model_name`: the `.dlc` if there is one, else the `.onnx`.
 
 3. Start the app with the updated config. The app will:
    - Log available inference runtimes on the device
