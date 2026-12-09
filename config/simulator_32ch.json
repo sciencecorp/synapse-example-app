@@ -16,7 +16,8 @@
           "cursor_channels": [0, 7, 16, 30],
           "enable_function_profiling": false,
           "enable_inference": false,
-          "model_name": "decoder"
+          "model_name": "decoder",
+          "cpu_threads": 1
         }
       }
     },

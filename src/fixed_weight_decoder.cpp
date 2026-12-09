@@ -2,7 +2,7 @@
 #include <spdlog/spdlog.h>
 #include <thread>
 #include <chrono>
-#include <algorithm>                                   // for std::clamp, std::sort
+#include <algorithm>  // for std::clamp, std::sort
 #include <map>
 #include <mutex>
 #include <utility>
@@ -106,8 +106,8 @@ void FixedWeightDecoder::main() {
   // no stream waits on another, so one slow or silent probe cannot stall the rest
   for (auto& source : sources_) {
     InputSource* source_ptr = source.get();
-    source->thread =
-        std::thread([this, source_ptr, bin_size_ms]() { process_source(*source_ptr, bin_size_ms); });
+    source->thread = std::thread(
+        [this, source_ptr, bin_size_ms]() { process_source(*source_ptr, bin_size_ms); });
   }
 
   // The streams do the work, main just waits for the app to be stopped
@@ -316,21 +316,31 @@ void FixedWeightDecoder::log_inference_runtimes() {
   for (const auto& rt : runtimes) {
     const char* name = "unknown";
     switch (rt) {
-      case synapse::InferenceRuntime::kCpu: name = "CPU (ONNX Runtime)"; break;
-      case synapse::InferenceRuntime::kGpu: name = "GPU (QNN)"; break;
-      case synapse::InferenceRuntime::kDsp: name = "DSP (QNN HTP)"; break;
-      case synapse::InferenceRuntime::kAuto: name = "Auto"; break;
+      case synapse::InferenceRuntime::kCpu:
+        name = "CPU (ONNX Runtime)";
+        break;
+      case synapse::InferenceRuntime::kGpu:
+        name = "GPU (QNN)";
+        break;
+      case synapse::InferenceRuntime::kDsp:
+        name = "DSP (QNN HTP)";
+        break;
+      case synapse::InferenceRuntime::kAuto:
+        name = "Auto";
+        break;
     }
     spdlog::info("  - {}", name);
   }
-
 }
 
 void FixedWeightDecoder::setup_inference(InputSource& source) {
-  // Load the model by name from /opt/scifi/data/models/
-  // Deploy a model with: synapsectl deploy-model model.onnx --name <model_name> -u <device>
-  // Every stream gets its own instance, BaseModel is not shared across threads
-  source.model = synapse::create_model(model_name_);
+  // Load the model by name, as deployed with:
+  //   synapsectl deploy-model model.onnx --name <model_name> -u <device>
+  // Every stream gets its own instance, BaseModel is not shared across threads.
+  synapse::ModelConfig config;
+  config.model_name = model_name_;    // .dlc if there is one, else .onnx
+  config.cpu_threads = cpu_threads_;  // ONNX Runtime threads; .onnx models only
+  source.model = synapse::create_model(config);
 
   if (source.model && source.model->is_ready()) {
     spdlog::info("Node {}: inference model '{}' loaded successfully", source.node_id, model_name_);
@@ -342,7 +352,8 @@ void FixedWeightDecoder::setup_inference(InputSource& source) {
         if (i > 0) shape_str += "x";
         shape_str += std::to_string(input.shape[i]);
       }
-      spdlog::info("  Input: {} shape=[{}] elements={}", input.name, shape_str, input.element_count);
+      spdlog::info("  Input: {} shape=[{}] elements={}", input.name, shape_str,
+                   input.element_count);
     }
 
     auto outputs = source.model->get_output_info();
@@ -353,13 +364,13 @@ void FixedWeightDecoder::setup_inference(InputSource& source) {
         shape_str += std::to_string(output.shape[i]);
       }
       spdlog::info("  Output: {} shape=[{}] elements={}", output.name, shape_str,
-                    output.element_count);
+                   output.element_count);
     }
   } else {
     spdlog::warn("Node {}: model '{}' not available - falling back to fixed-weight decoding",
                  source.node_id, model_name_);
     spdlog::warn("Deploy a model with: synapsectl deploy-model <model.onnx> --name {} -u <device>",
-                  model_name_);
+                 model_name_);
   }
 }
 
@@ -642,6 +653,9 @@ bool FixedWeightDecoder::parse_config(const synapse::ApplicationNodeConfig& conf
     }
     if (parameters.contains("model_name")) {
       model_name_ = parameters.at("model_name").string_value();
+    }
+    if (parameters.contains("cpu_threads")) {
+      cpu_threads_ = static_cast<int>(parameters.at("cpu_threads").number_value());
     }
 
     const auto& cursor_channels = parameters.at("cursor_channels").list_value().values();
