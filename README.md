@@ -27,7 +27,7 @@ Before beginning, make sure you have the following installed:
 The Synapse App development experience is currently supported for and tested on MacOS and Ubuntu Linux. Contact us if you have a different operating system you would like to use.
 
 ## Science Libraries
-We provide a C++ SDK (v0.8.0) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
+We provide a C++ SDK (v0.7.0) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
 
 - **Signal Processing** — Bandpass filters, spike detection, and DSP utilities
 - **Inference** — Run neural network models on-device using QNN (DSP/GPU) or ONNX Runtime (CPU)
@@ -123,7 +123,7 @@ for message in tap.stream():
 
 ## Inference
 
-The SDK (v0.8.0) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
+The SDK (v0.7.0) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
 
 ### Supported Backends
 
@@ -179,7 +179,7 @@ the float model on real data: some layers still run in 8 bits on this DSP even w
 `--act-bitwidth 16`.
 
 The device compiles a `.dlc` for the DSP the first time an app loads it, which can take minutes
-for a large model. Since synapse-app-sdk 0.8.0 the result is cached next to the model in
+for a large model. Since synapse-app-sdk 0.7.0 the result is cached next to the model in
 `models/.qnn_cache/`, so later starts take seconds. A changed `.dlc`, a different
 performance profile or a QNN update recompiles once.
 
@@ -223,10 +223,10 @@ config.cpu_threads = 4;  // ONNX Runtime threads (.onnx models only), default 1
 auto model = synapse::create_model(config);
 ```
 
-`model_name` (synapse-app-sdk >= 0.8.0) is the name you deployed with, the same as
+`model_name` (synapse-app-sdk >= 0.7.0) is the name you deployed with, the same as
 `create_model("decoder")`; add an extension (`"decoder.onnx"`) to pick one file.
 
-`cpu_threads` (synapse-app-sdk >= 0.8.0) splits each operator of an `.onnx` model across that
+`cpu_threads` (synapse-app-sdk >= 0.7.0) splits each operator of an `.onnx` model across that
 many CPU cores. It speeds up large operators (a big encoder ran ~2.7x faster on 4 threads) but can
 slow down small ones, so measure your model. The default, 1, keeps each model on one core. Each
 model has its own threads, so an app that loads several models (one per stream, say) uses
@@ -269,7 +269,7 @@ Some models run in a loop where each call sends almost the same inputs as the la
 autoregressive decoder that re-sends its whole attention cache and the encoder output for every
 token. For a quantized model the SDK converts every input from float on every call. It skips the
 parts that did not change, but it still has to read all of them to find out. If you know what
-changed, `infer_changed()` (synapse-app-sdk >= 0.8.0) converts only that:
+changed, `infer_changed()` (synapse-app-sdk >= 0.7.0) converts only that:
 
 ```cpp
 using Range = synapse::BaseModel::InputRange;  // {input index, first element, element count}
@@ -319,7 +319,7 @@ Performance profiles control DSP clock speed, voltage, and power management. The
 ### Running Inference on the Fast Cores
 
 The SciFi's CPU mixes fast and power-efficient cores. A thread that runs a model in a tight loop
-gets faster when kept on the fast ones. Call this from that thread (synapse-app-sdk >= 0.8.0):
+gets faster when kept on the fast ones. Call this from that thread (synapse-app-sdk >= 0.7.0):
 
 ```cpp
 #include <synapse-app-sdk/utils/performance/cpu_affinity.hpp>
