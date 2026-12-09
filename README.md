@@ -174,7 +174,7 @@ synapsectl deploy-model model.onnx \
 | `--act-bitwidth 16` | 16-bit activations instead of 8 | Slower on the DSP; 16-bit inputs to convert |
 | `--per-channel` | One scale per output channel (row) of each weight matrix, not one per matrix | Little; usually worth it |
 
-Both need a `synapsectl` that has them (sciencecorp/synapse-python#205). Check accuracy against
+Both need synapsectl 2.11.1 or newer (`pip install -U science-synapse`). Check accuracy against
 the float model on real data: some layers still run in 8 bits on this DSP even with
 `--act-bitwidth 16`.
 
