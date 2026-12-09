@@ -27,7 +27,7 @@ Before beginning, make sure you have the following installed:
 The Synapse App development experience is currently supported for and tested on MacOS and Ubuntu Linux. Contact us if you have a different operating system you would like to use.
 
 ## Science Libraries
-We provide a C++ SDK (v0.7.0) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
+We provide a C++ SDK (v0.7.2) that allows your app to take full advantage of the [SciFi](https://science.xyz/technologies/scifi/) hardware, including:
 
 - **Signal Processing** — Bandpass filters, spike detection, and DSP utilities
 - **Inference** — Run neural network models on-device using QNN (DSP/GPU) or ONNX Runtime (CPU)
@@ -123,7 +123,7 @@ for message in tap.stream():
 
 ## Inference
 
-The SDK (v0.7.0) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
+The SDK (v0.7.2) includes a neural network inference system that allows you to run trained models directly on device. This enables real-time neural decoding, classification, and other ML-powered processing with minimal latency.
 
 ### Supported Backends
 
